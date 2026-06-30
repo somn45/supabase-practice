@@ -9,6 +9,8 @@ export default function Signup() {
   const signUpNewUser = async (e: React.MouseEvent<HTMLInputElement>) => {
     e.preventDefault();
     const supabase = createClient();
+
+
     const response = await supabase.auth.signUp({
       email,
       password,
