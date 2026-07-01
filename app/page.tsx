@@ -1,5 +1,7 @@
 
 import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod.js";
+import { z } from 'zod';
 
 interface IArtist {
   wrapperType: "artist";
@@ -39,15 +41,6 @@ interface GetYoutubeSearch {
 }
 
 export default async function Home() {
-  /*
-  const client = new OpenAI();
-
-  const openAIResponse = await client.responses.create({
-    model: "gpt-4.1-mini-2025-04-14",
-    input: "OpenAI API 연결 테스트입니다. 가볍게 저에게 인사해주세요.",
-  })
-  */
-
   const params = {
     term: "Bruno+Mars",
     country: "KR",
@@ -67,22 +60,31 @@ export default async function Home() {
   const getTrackResult: GetTrackSearch = await getTrackResponse.json();
   const [artist, ...tracks] = getTrackResult.results;
 
-  const YOUTUBE_API = "https://www.googleapis.com/youtube/v3/search";
-  const youtubeParams = {
-    part: "snippet",
-    q: tracks[0].trackName,
-    key: process.env.NEXT_PUBLIC_YOUTUBE_API_KEY ?? "",
-  }
-
-  const ytSearchParams = new URLSearchParams(youtubeParams).toString();
-
-  const getVideoResponse = await fetch(`${YOUTUBE_API}?${ytSearchParams}`);
-  const getVideoResult: GetYoutubeSearch = await getVideoResponse.json();
   
-  const officialRxp = /official/i;
-  const [officialVideo] = getVideoResult.items.filter(video => officialRxp.exec(video.snippet.title))
-  const vidoeId = officialVideo.id.videoId;
+  const client = new OpenAI();
 
+  const recommendTrack = z.object({
+    title: z.string(),
+    artist: z.string(),
+    genre: z.array(z.string()),
+  })
+
+  const recommendTracks = z.object({
+    tracks: z.array(recommendTrack),
+    reason: z.string(),
+  })
+
+  const openAIResponse = await client.responses.create({
+    model: "gpt-4.1-mini-2025-04-14",
+    input: `다음 트랙 중에 가장 탬포가 빠르고 신나는 트랙 3곡 정도 추천해주세요. ${tracks.map(track => track.trackName)}`,
+    text: {
+      format: zodTextFormat(recommendTracks, "recommend_tracks"),
+    }
+  })
+  
+  type PromptedTracks = z.infer<typeof recommendTracks>;
+
+  const recommendedTracks: PromptedTracks = JSON.parse(openAIResponse.output_text);
 
   return (
     <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
@@ -95,9 +97,6 @@ export default async function Home() {
             </li>
           ))}
         </ul>
-        <iframe id="ytplayer" width="640" height="360"
-          src={`https://www.youtube.com/embed/${vidoeId}`}
-          frameBorder="0"></iframe>
       </main>
     </div>
   );
